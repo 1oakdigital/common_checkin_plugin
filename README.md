@@ -35,7 +35,7 @@ And set in `.env`:
 
 ```dotenv
 COMMON_CHECKIN_URL=https://checkin.dev.gleenetmedia.com   # prod: https://checkin.prod.gleenetmedia.com
-COMMON_CHECKIN_FAILED_ROUTE=https://checkin.dev.gleenetmedia.com/checkin
+COMMON_CHECKIN_FAILED_ROUTE=common_checkin.failed   # the default
 # optional
 APP_HANDLE=dating-tools                       # default: APP_NAME and APP_ENV in kebab case
 COMMON_CHECKIN_IGNORED_ENVIRONMENTS=production,local
@@ -47,7 +47,7 @@ and point `COMMON_CHECKIN_URL` at `https://checkin.prod.gleenetmedia.com`.
 | Key (`config/common-checkin.php`) | Env                            | Default | Notes |
 |-----------------------------------|--------------------------------|---------|-------|
 | `url`                             | `COMMON_CHECKIN_URL`           | -       | Base URL of common_checkin. **Without it the middleware lets everything through** (e.g. local development). |
-| `failed_route`                    | `COMMON_CHECKIN_FAILED_ROUTE`  | -       | Where a browser that is not checked in goes: a route name, a path or a full URL. Without it, `403`. |
+| `failed_route`                    | `COMMON_CHECKIN_FAILED_ROUTE`  | `common_checkin.failed` | The name of the route a browser that is not checked in is redirected to. **The app defines it**; until it does, `403`. |
 | `group`                           | `COMMON_CHECKIN_GROUP`         | `web`   | The middleware group it is put first in; empty for none. |
 | `except`                          | `COMMON_CHECKIN_EXCEPT`        | -       | Paths let through without asking, as for `$request->is()`, comma separated. |
 | `ignored_environments`            | `COMMON_CHECKIN_IGNORED_ENVIRONMENTS` | `production,local` | `APP_ENV`s in which every request is let through, comma separated. |
@@ -59,19 +59,29 @@ and point `COMMON_CHECKIN_URL` at `https://checkin.prod.gleenetmedia.com`.
 
 Publish the config file with `php artisan vendor:publish --tag=common-checkin-config`.
 
+## The failed route
+
+The plugin defines no route: the app decides what a visitor who is not checked in sees. Define a route
+named `common_checkin.failed` (or the name in `COMMON_CHECKIN_FAILED_ROUTE`), e.g. a redirect to the
+check-in page:
+
+```php
+Route::get('/checkin-required', fn () => redirect()->away(config('common-checkin.url') . '/checkin'))
+    ->name('common_checkin.failed');
+```
+
 ## How it decides
 
 1. No `COMMON_CHECKIN_URL`, or `APP_ENV` is one of the ignored environments (`production` and `local` by
    default): let through.
-2. The path is one of `except`: let through.
+2. The path is one of `except`, or the route is the failed route (so it can sit behind the middleware
+   without a redirect loop): let through, without asking.
 3. The request's IP (`$request->ip()`) was checked in within the last `cache_seconds`: let through.
 4. Ask `GET {url}/api/v1/checkin/{ip}?app={handle}`: `200` lets through and is remembered; `404` is not checked in,
    and is never remembered, so an IP gets in as soon as it checks in.
 5. Not checked in:
-   - a request to the failed route itself is let through (so the route can sit behind the middleware without
-     a redirect loop);
    - a request that expects JSON gets `403`;
-   - otherwise a redirect to the failed route, or `403` when there is none.
+   - otherwise a redirect to the failed route, or `403` while the app has no route of that name.
 6. common_checkin unreachable, or any other answer: logged as a warning, and treated as not checked in
    (or let through with `fail_open`).
 

@@ -40,6 +40,14 @@ class ConfigTest extends TestCase
     }
 
     #[Test]
+    public function the_failed_route_is_common_checkin_failed_by_default(): void
+    {
+        $this->setEnv('COMMON_CHECKIN_FAILED_ROUTE', null);
+
+        $this->assertSame('common_checkin.failed', $this->loadConfig()['failed_route']);
+    }
+
+    #[Test]
     public function production_and_local_are_ignored_by_default(): void
     {
         $this->setEnv('COMMON_CHECKIN_IGNORED_ENVIRONMENTS', null);

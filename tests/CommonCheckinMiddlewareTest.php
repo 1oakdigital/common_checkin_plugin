@@ -33,6 +33,9 @@ class CommonCheckinMiddlewareTest extends TestCase
         Http::fake([self::CHECKIN_URL . '/*' => Http::response([], 404)]);
 
         $this->fromIp()->get('/not-checked-in')->assertOk()->assertSee('please check in');
+
+        // Without asking: the failed page is not a check of the IP.
+        Http::assertNothingSent();
     }
 
     #[Test]
@@ -44,12 +47,12 @@ class CommonCheckinMiddlewareTest extends TestCase
     }
 
     #[Test]
-    public function the_failed_route_may_be_a_url(): void
+    public function it_is_refused_while_the_app_has_no_failed_route(): void
     {
-        config(['common-checkin.failed_route' => 'https://checkin.test/checkin']);
+        config(['common-checkin.failed_route' => 'common_checkin.failed']);
         Http::fake([self::CHECKIN_URL . '/*' => Http::response([], 404)]);
 
-        $this->fromIp()->get('/dev-app')->assertRedirect('https://checkin.test/checkin');
+        $this->fromIp()->get('/dev-app')->assertForbidden();
     }
 
     #[Test]
@@ -59,7 +62,7 @@ class CommonCheckinMiddlewareTest extends TestCase
 
         $this->fromIp()->getJson('/dev-app')->assertForbidden();
 
-        config(['common-checkin.failed_route' => null]);
+        config(['common-checkin.failed_route' => '']);
         $this->fromIp()->get('/dev-app')->assertForbidden();
     }
 

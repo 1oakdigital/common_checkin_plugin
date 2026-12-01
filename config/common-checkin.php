@@ -46,14 +46,15 @@ return [
     | When the IP is not checked in
     |--------------------------------------------------------------------------
     |
-    | Where to send the browser: a route name, a path or a full URL (e.g.
-    | https://checkin.dev.gleenetmedia.com/checkin). Without one the request is
+    | The name of the route a browser that is not checked in is redirected to.
+    | The app defines that route (e.g. a page explaining how to check in, or a
+    | redirect to common_checkin's /checkin); while it does not, the request is
     | refused with 403. Requests that expect JSON always get 403. A route may
-    | override it: ->middleware('common-checkin:some.route').
+    | name another one: ->middleware('common-checkin:some.route').
     |
     */
 
-    'failed_route' => env('COMMON_CHECKIN_FAILED_ROUTE'),
+    'failed_route' => env('COMMON_CHECKIN_FAILED_ROUTE', 'common_checkin.failed'),
 
     /*
     |--------------------------------------------------------------------------
