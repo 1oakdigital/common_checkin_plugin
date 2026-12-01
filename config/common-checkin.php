@@ -20,17 +20,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | When the IP is not checked in
+    | Where it runs
     |--------------------------------------------------------------------------
     |
-    | Where to send the browser: a route name, a path or a full URL (e.g.
-    | https://checkin.dev.gleenetmedia.com/checkin). Without one the request is
-    | refused with 403. Requests that expect JSON always get 403. A route may
-    | override it: ->middleware('common-checkin:some.route').
+    | "group": the middleware group the middleware is put first in, so every
+    | route of it is checked (after the global middleware, TrustProxies among
+    | them, so the request's IP is the visitor's). "web" by default; empty
+    | puts it nowhere, for apps that add it to routes themselves.
+    |
+    | "except": paths it lets through without asking, as for $request->is()
+    | (e.g. "payments/notification", "webhooks/*"): callbacks from other
+    | servers, which never check in. Comma separated in the env.
     |
     */
 
-    'failed_route' => env('COMMON_CHECKIN_FAILED_ROUTE'),
+    'group' => env('COMMON_CHECKIN_GROUP', 'web'),
+
+    'except' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('COMMON_CHECKIN_EXCEPT', '')),
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
+    | When the IP is not checked in
+    |--------------------------------------------------------------------------
+    |
+    | The name of the route a browser that is not checked in is redirected to.
+    | The app defines that route (e.g. a page explaining how to check in, or a
+    | redirect to common_checkin's /checkin); while it does not, the request is
+    | refused with 403. Requests that expect JSON always get 403. A route may
+    | name another one: ->middleware('common-checkin:some.route').
+    |
+    */
+
+    'failed_route' => env('COMMON_CHECKIN_FAILED_ROUTE', 'common_checkin.failed'),
 
     /*
     |--------------------------------------------------------------------------

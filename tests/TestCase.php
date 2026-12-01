@@ -28,6 +28,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function defineEnvironment($app): void
     {
+        $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('k', 32)));
         $app['config']->set('cache.default', 'array');
         $app['config']->set('common-checkin.url', self::CHECKIN_URL . '/');
         $app['config']->set('common-checkin.failed_route', 'not-checked-in');

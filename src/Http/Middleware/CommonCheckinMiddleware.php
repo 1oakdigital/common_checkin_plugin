@@ -13,8 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Lets through only requests from an IP address checked in on common_checkin.
- * Any other request is sent to common-checkin.failed_route (a route name, a
- * path or a URL), or refused with 403 when there is none or it expects JSON.
+ * Any other request is redirected to the route named common-checkin.failed_route
+ * (common_checkin.failed by default, defined by the app), or refused with 403
+ * when the app has no such route or the request expects JSON.
  *
  * Use it as "common-checkin", or "common-checkin:route.name" to send this
  * route's refused requests somewhere else. Without common-checkin.url, or in an
@@ -33,22 +34,23 @@ class CommonCheckinMiddleware
      */
     public function handle(Request $request, Closure $next, ?string $failedRoute = null): Response
     {
-        if ($this->isIgnored() || $this->isCheckedIn($request)) {
+        $failedRoute ??= (string) $this->config->get('common-checkin.failed_route');
+        $hasFailedRoute = '' !== $failedRoute && $this->router->has($failedRoute);
+
+        // The failed route itself stays reachable, or the browser would loop.
+        if ($this->isIgnored() || $this->isExcepted($request) || ($hasFailedRoute && $request->routeIs($failedRoute))) {
             return $next($request);
         }
 
-        $failedRoute ??= $this->config->get('common-checkin.failed_route');
-
-        // The failed route itself must stay reachable, or the browser loops.
-        if (is_string($failedRoute) && '' !== $failedRoute && $this->isFailedRoute($request, $failedRoute)) {
+        if ($this->isCheckedIn($request)) {
             return $next($request);
         }
 
-        if ($request->expectsJson() || ! is_string($failedRoute) || '' === $failedRoute) {
+        if ( ! $hasFailedRoute || $request->expectsJson()) {
             abort(Response::HTTP_FORBIDDEN, 'This IP address is not checked in.');
         }
 
-        return redirect()->to($this->router->has($failedRoute) ? route($failedRoute) : $failedRoute);
+        return redirect()->route($failedRoute);
     }
 
     private function isCheckedIn(Request $request): bool
@@ -66,6 +68,16 @@ class CommonCheckinMiddleware
     }
 
     /**
+     * A path of common-checkin.except.
+     */
+    private function isExcepted(Request $request): bool
+    {
+        $except = (array) $this->config->get('common-checkin.except', []);
+
+        return [] !== $except && $request->is(...$except);
+    }
+
+    /**
      * No URL configured, or an ignored environment (common-checkin.ignored_environments).
      */
     private function isIgnored(): bool
@@ -73,18 +85,5 @@ class CommonCheckinMiddleware
         $ignored = (array) $this->config->get('common-checkin.ignored_environments', []);
 
         return ! $this->checkin->isEnabled() || ([] !== $ignored && app()->environment($ignored));
-    }
-
-    private function isFailedRoute(Request $request, string $failedRoute): bool
-    {
-        if ($this->router->has($failedRoute)) {
-            return $request->routeIs($failedRoute);
-        }
-
-        $path = parse_url($failedRoute, PHP_URL_PATH);
-        $host = parse_url($failedRoute, PHP_URL_HOST);
-
-        return (null === $host || $host === $request->getHost())
-            && mb_trim((string) $path, '/') === mb_trim($request->path(), '/');
     }
 }
