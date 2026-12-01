@@ -11,26 +11,24 @@ check-in lasts 24 hours.
 composer require 1oakdigital/common_checkin_plugin
 ```
 
-The service provider is auto-discovered and registers the `common-checkin` middleware alias. Protect routes
-with it:
+The service provider is auto-discovered, registers the `common-checkin` middleware alias, and **puts the
+middleware first in the `web` group**: every web route is checked before anything else in the group runs
+(after the global middleware, `TrustProxies` among them). Routes outside the group (`api`, server-to-server
+callbacks) are not checked.
+
+Let server-to-server callbacks that do sit in the `web` group through with `COMMON_CHECKIN_EXCEPT`
+(paths as for `$request->is()`, comma separated), or in a published `config/common-checkin.php`.
+
+To choose the routes yourself instead, set `COMMON_CHECKIN_GROUP=` (empty) and use the alias:
 
 ```php
 Route::middleware('common-checkin')->group(function () {
     // ...
 });
 
-// This route's refused requests go somewhere else than COMMON_CHECKIN_FAILED_ROUTE:
+// This route's refused requests go somewhere else than COMMON_CHECKIN_FAILED_ROUTE
+// (only for routes outside the group: the group's middleware has answered already):
 Route::get('/reports')->uses(...)->middleware('common-checkin:reports.not-checked-in');
-```
-
-Or for every web request, in `bootstrap/app.php`:
-
-```php
-use OneOakDigital\CommonCheckin\Http\Middleware\CommonCheckinMiddleware;
-
-->withMiddleware(function (Middleware $middleware): void {
-    $middleware->web(append: [CommonCheckinMiddleware::class]);
-})
 ```
 
 And set in `.env`:
@@ -50,6 +48,8 @@ and point `COMMON_CHECKIN_URL` at `https://checkin.prod.gleenetmedia.com`.
 |-----------------------------------|--------------------------------|---------|-------|
 | `url`                             | `COMMON_CHECKIN_URL`           | -       | Base URL of common_checkin. **Without it the middleware lets everything through** (e.g. local development). |
 | `failed_route`                    | `COMMON_CHECKIN_FAILED_ROUTE`  | -       | Where a browser that is not checked in goes: a route name, a path or a full URL. Without it, `403`. |
+| `group`                           | `COMMON_CHECKIN_GROUP`         | `web`   | The middleware group it is put first in; empty for none. |
+| `except`                          | `COMMON_CHECKIN_EXCEPT`        | -       | Paths let through without asking, as for `$request->is()`, comma separated. |
 | `ignored_environments`            | `COMMON_CHECKIN_IGNORED_ENVIRONMENTS` | `production,local` | `APP_ENV`s in which every request is let through, comma separated. |
 | `handle`                          | `APP_HANDLE`                   | `APP_NAME` + `APP_ENV`, kebab case | How the app names itself on common_checkin's dashboard (`?app=`), e.g. `Dating Tools` on `dev` is `dating-tools-dev`. |
 | `cache_seconds`                   | `COMMON_CHECKIN_CACHE_SECONDS` | 60      | How long a checked-in IP is remembered. `0` asks on every request. |
@@ -63,15 +63,16 @@ Publish the config file with `php artisan vendor:publish --tag=common-checkin-co
 
 1. No `COMMON_CHECKIN_URL`, or `APP_ENV` is one of the ignored environments (`production` and `local` by
    default): let through.
-2. The request's IP (`$request->ip()`) was checked in within the last `cache_seconds`: let through.
-3. Ask `GET {url}/api/v1/checkin/{ip}?app={handle}`: `200` lets through and is remembered; `404` is not checked in,
+2. The path is one of `except`: let through.
+3. The request's IP (`$request->ip()`) was checked in within the last `cache_seconds`: let through.
+4. Ask `GET {url}/api/v1/checkin/{ip}?app={handle}`: `200` lets through and is remembered; `404` is not checked in,
    and is never remembered, so an IP gets in as soon as it checks in.
-4. Not checked in:
+5. Not checked in:
    - a request to the failed route itself is let through (so the route can sit behind the middleware without
      a redirect loop);
    - a request that expects JSON gets `403`;
    - otherwise a redirect to the failed route, or `403` when there is none.
-5. common_checkin unreachable, or any other answer: logged as a warning, and treated as not checked in
+6. common_checkin unreachable, or any other answer: logged as a warning, and treated as not checked in
    (or let through with `fail_open`).
 
 ## The client IP

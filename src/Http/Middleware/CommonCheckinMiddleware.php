@@ -33,7 +33,7 @@ class CommonCheckinMiddleware
      */
     public function handle(Request $request, Closure $next, ?string $failedRoute = null): Response
     {
-        if ($this->isIgnored() || $this->isCheckedIn($request)) {
+        if ($this->isIgnored() || $this->isExcepted($request) || $this->isCheckedIn($request)) {
             return $next($request);
         }
 
@@ -63,6 +63,16 @@ class CommonCheckinMiddleware
 
             return $failOpen;
         }
+    }
+
+    /**
+     * A path of common-checkin.except.
+     */
+    private function isExcepted(Request $request): bool
+    {
+        $except = (array) $this->config->get('common-checkin.except', []);
+
+        return [] !== $except && $request->is(...$except);
     }
 
     /**
