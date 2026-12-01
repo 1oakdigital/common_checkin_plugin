@@ -1,0 +1,47 @@
+{
+    "name": "1oakdigital/common_checkin_plugin",
+    "description": "Laravel middleware that lets through only IP addresses checked in on common_checkin.",
+    "type": "library",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Chris Cynarski",
+            "email": "chris@cynarski.net"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "guzzlehttp/guzzle": "^7.8 || ^8.0",
+        "illuminate/cache": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/routing": "^13.0",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.19",
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "OneOakDigital\\CommonCheckin\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OneOakDigital\\CommonCheckin\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "OneOakDigital\\CommonCheckin\\CommonCheckinServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
